@@ -35,7 +35,7 @@ Use named imports in a TypeScript or JavaScript ES module. For a Node.js JavaScr
 The library targets ES2022 and modern browsers. The package manifest declares the supported Node.js versions as:
 
 ```
-^22.22.2 || ^24.15.0 || >=26.0.0
+^22.22.3 || ^24.15.0 || >=26.0.0
 ```
 
 ## Getting started
