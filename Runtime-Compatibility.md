@@ -627,6 +627,8 @@ The caches cover the native formatting APIs used by the library:
 
 Equivalent formatting configurations can reuse previously created native formatter instances.
 
+The `local` time-zone policy is resolved to the current runtime zone before native date and time formatters are selected from the cache. A change to the runtime's default time zone therefore does not cause a stale formatter for the previous zone to be reused. Configured formatters retain the policy rather than storing a fixed resolved time zone.
+
 ### Bounded caches
 
 The library uses a least recently used (LRU) eviction strategy.
@@ -741,6 +743,10 @@ In particular, both environments should use the same:
 - Hour cycle.
 - Translation catalogs.
 - Reference instant for relative and friendly timestamps.
+
+The default locale, time zone and hour cycle remain `en-GB`, UTC and `h23`. When explicitly using `timeZone: "local"`, the effective zone is the server's or client's own current runtime zone. These zones may differ even when the configuration objects are identical. Use the same named time zone in both environments when matching output is required.
+
+The `hourCycle: "locale"` policy follows native Intl's effective locale, including hour-cycle extensions. Locale negotiation and internationalization data should be consistent across environments if the same clock representation is required.
 
 Even with identical configuration, differences between server-side and browser internationalization data may produce slightly different strings.
 

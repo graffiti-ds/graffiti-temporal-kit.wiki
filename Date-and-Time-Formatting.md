@@ -133,6 +133,18 @@ formatTime(instant, {
 
 The applicable UTC offset, including daylight saving time, is determined automatically.
 
+UTC is used by default. To explicitly use the runtime's current time zone, set `timeZone: "local"`:
+
+``` typescript
+formatTime(instant, {
+  locale: "en-GB",
+  timeZone: "local"
+});
+// Depends on the executing environment's current time zone.
+```
+
+The local time zone is resolved when formatting, rather than captured when a reusable formatter is created. In a server-side environment, this is the server's time zone, not necessarily the user's time zone. Use an explicit time-zone identifier when a particular location must be represented consistently.
+
 Floating dates, clock times and date-times are not converted between time zones. Their original calendar and clock fields are preserved.
 
 ## Display styles
@@ -238,10 +250,10 @@ The formatting functions accept shared options that control localization and pre
 | Option            | Description                                              |
 | ----------------- | -------------------------------------------------------- |
 | `locale`          | A locale identifier or ordered list of preferred locales |
-| `timeZone`        | The time zone used for absolute instants                 |
+| `timeZone`        | Time-zone identifier or `local` for the runtime zone      |
 | `calendar`        | The calendar system used for presentation                |
 | `numberingSystem` | The numbering system used for numeric fields             |
-| `hourCycle`       | The clock-hour convention                                |
+| `hourCycle`       | Explicit hour cycle or `locale` for the native convention |
 | `style`           | A predefined formatting style                            |
 | `dateStyle`       | An explicit date style for combined date-time formatting |
 | `timeStyle`       | An explicit time style for combined date-time formatting |
@@ -386,7 +398,7 @@ For a complete reference to native formatting fields, see the [Intl.DateTimeForm
 
 An hour cycle determines how clock hours are represented.
 
-JavaScript Intl supports four hour cycles:
+JavaScript Intl supports four hour cycles. The library also supports a `locale` policy that delegates hour-cycle selection to native Intl:
 
 | Hour cycle | Hour range | Midnight | Noon     |
 | ---------- | ---------- | -------- | -------- |
@@ -394,8 +406,9 @@ JavaScript Intl supports four hour cycles:
 | `h12`      | 1–12       | 12:00 AM | 12:00 PM |
 | `h23`      | 0–23       | 00:00    | 12:00    |
 | `h24`      | 1–24       | 24:00    | 12:00    |
+| `locale`   | Locale-dependent | Varies | Varies |
 
-The `h12` and `h23` conventions are the most common choices for application interfaces.
+The `h12` and `h23` conventions are the most common choices for application interfaces. The library defaults to `h23` even when the locale commonly uses a twelve-hour clock.
 
 ``` typescript
 import { formatTime } from "@stuebersystems/graffiti-temporal-kit";
@@ -415,7 +428,27 @@ formatTime("14:30", {
 // 2:30 pm
 ```
 
-The hour cycle changes the displayed representation, not the underlying clock value.
+To use the clock convention of the effective locale instead, set `hourCycle: "locale"`:
+
+``` typescript
+formatTime("14:30", {
+  locale: "en-US",
+  hourCycle: "locale",
+  style: "short"
+});
+// 2:30 PM
+
+formatTime("14:30", {
+  locale: "de-DE",
+  hourCycle: "locale",
+  style: "short"
+});
+// 14:30
+```
+
+Native Intl also respects a Unicode hour-cycle extension such as `en-US-u-hc-h23` when this policy is selected. An explicitly configured hour cycle takes precedence over that extension.
+
+The hour cycle changes the displayed representation, not the underlying clock value. It applies to clock-time presentation in date-times, ranges and friendly timestamps as well.
 
 Although `h24` may produce `24:00` as a formatted result, the library does not accept `24:00` as an input clock value.
 

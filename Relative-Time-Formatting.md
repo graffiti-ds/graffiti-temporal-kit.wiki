@@ -88,6 +88,7 @@ In addition to shared localization options, `RelativeTimeOptions` provides the f
 | ------------------ | ------------------ | -------------------------------------------------------- |
 | `now`              | Current instant    | Reference instant                                        |
 | `unit`             | `auto`             | Automatically selected or explicitly specified time unit |
+| `largestUnit`      | `year`             | Largest unit allowed during automatic unit selection      |
 | `numeric`          | `always`           | Controls numeric or natural-language expressions         |
 | `style`            | `long`             | Controls the verbosity of the representation             |
 | `rounding`         | `round`            | Determines how fractional unit values are rounded        |
@@ -159,6 +160,36 @@ formatRelativeTime("2026-12-01T10:00:00Z", options);
 
 Automatic unit selection is particularly useful in activity feeds, messaging interfaces, notifications and dashboards.
 
+### Limiting automatic unit selection
+
+The `largestUnit` option limits how far automatic selection can progress toward larger units. It is useful when an application should continue displaying elapsed days rather than switching to weeks, months or years.
+
+``` typescript
+const options = {
+  locale: "en-GB",
+  now: "2026-12-15T10:00:00Z",
+  largestUnit: "day"
+} as const;
+
+formatRelativeTime("2026-12-15T09:59:50Z", options);
+// 10 seconds ago
+
+formatRelativeTime("2026-12-15T08:00:00Z", options);
+// 2 hours ago
+
+formatRelativeTime("2026-12-01T10:00:00Z", options);
+// 14 days ago
+
+formatRelativeTime("2026-12-29T10:00:00Z", options);
+// in 14 days
+```
+
+The same thresholds and rounding strategy still apply to permitted units. Unlike a fixed `unit: "day"`, the cap does not force shorter differences to be expressed in days.
+
+The supported values are `second`, `minute`, `hour`, `day`, `week`, `month` and `year`. They use singular names. The default `year` retains the ordinary uncapped behavior, and `second` prevents all transitions to larger units.
+
+An invalid `largestUnit` is rejected with a `RangeError` during automatic unit selection. This option applies only to elapsed relative time, not to calendar-relative dates or friendly timestamps.
+
 ### Explicit unit selection
 
 Applications can override automatic unit selection when a particular unit is required.
@@ -191,6 +222,18 @@ formatRelativeTime(target, {
 ```
 
 Explicit unit selection is useful when several values need to be displayed using a consistent unit, for example in monitoring dashboards or report columns.
+
+An explicit unit always takes precedence over `largestUnit`:
+
+``` typescript
+formatRelativeTime("2026-12-01T10:00:00Z", {
+  locale: "en-GB",
+  now: "2026-12-15T10:00:00Z",
+  unit: "week",
+  largestUnit: "day"
+});
+// 2 weeks ago
+```
 
 ### Elapsed time versus calendar arithmetic
 
@@ -279,6 +322,8 @@ Threshold values must be positive and finite. After converting them into elapsed
 Invalid threshold configurations are rejected with a `RangeError`.
 
 Custom thresholds affect automatic unit selection only. They do not change the duration represented by individual units.
+
+When `largestUnit` is configured, only transitions up to that unit are used. The complete automatic threshold configuration must still be valid, including thresholds above the selected limit.
 
 ## Rounding
 
@@ -622,7 +667,7 @@ formatRelativeDate(target, {
 
 In Berlin, both absolute instants belong to December 3. In UTC, they belong to different calendar dates.
 
-The library also accounts for daylight saving time transitions, during which a local calendar day may contain 23 or 25 elapsed hours.
+The library also accounts for daylight saving time transitions, during which a local calendar day may contain 23 or 25 elapsed hours. Use `timeZone: "local"` to compare calendar dates in the executing environment's current time zone.
 
 ### Formatting distant dates
 
@@ -882,7 +927,7 @@ console.log(refreshAt?.toISOString());
 // 2026-12-03T10:00:30.000Z
 ```
 
-The refresh function performs a pure calculation. It does not create timers, modify application state or update the user interface.
+The refresh function performs a calculation. It does not create timers, modify application state or update the user interface. Pass the same relative-time configuration, including `largestUnit`, thresholds and rounding, to both formatting and refresh calculation.
 
 See Refresh Scheduling for more information about scheduling efficient timestamp updates.
 

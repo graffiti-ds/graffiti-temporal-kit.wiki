@@ -11,15 +11,15 @@ The `FormatOptions` interface defines localization settings shared across the li
 | Property          | Default               | Description                                            |
 | ----------------- | --------------------- | ------------------------------------------------------ |
 | `locale`          | `en-GB`               | Locale identifier or ordered list of preferred locales |
-| `timeZone`        | `UTC`                 | Time zone used when formatting absolute instants       |
-| `hourCycle`       | `h23`                 | Clock-hour representation                              |
+| `timeZone`        | `UTC`                 | Time-zone identifier or `local` for the runtime zone    |
+| `hourCycle`       | `h23`                 | Explicit hour cycle or `locale` for the native convention |
 | `calendar`        | Native locale default | Calendar system used for presentation                  |
 | `numberingSystem` | Native locale default | Numbering system used for numeric values               |
 | `translations`    | None                  | Application-provided translation overrides             |
 
 The library uses explicit defaults for locale, time zone and hour cycle rather than automatically adopting the host environment's preferences.
 
-This provides more predictable behavior across browsers, server environments and automated tests.
+This provides more predictable behavior across browsers, server environments and automated tests. Applications can opt into runtime-local time zones and locale-dependent clock conventions independently.
 
 ``` typescript
 import { createDateTimeFormatter } from "@stuebersystems/graffiti-temporal-kit";
@@ -114,18 +114,21 @@ If none of the requested locales can be matched, native Intl may fall back to th
 
 Browser applications can obtain the user's preferred languages from `navigator.languages`.
 
-The browser's current time zone can be obtained through native `Intl.DateTimeFormat`.
+Use `timeZone: "local"` to follow the runtime time zone and `hourCycle: "locale"` to follow the effective locale's native clock convention.
 
 ``` typescript
 import { createDateTimeFormatter } from "@stuebersystems/graffiti-temporal-kit";
 
 const formatter = createDateTimeFormatter({
   locale: navigator.languages,
-  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
+  timeZone: "local",
+  hourCycle: "locale"
 });
 ```
 
-This configuration explicitly adopts the browser's language preferences and current time zone.
+This configuration explicitly adopts the browser's language preferences, current time zone and locale-dependent clock convention. The clock convention is selected by native Intl for the effective locale, not by reading a separate operating-system clock preference.
+
+The `local` time-zone policy is resolved during formatting. On a server it follows the server environment, so applications that need matching server and client output should supply the same explicit time-zone identifier to both.
 
 The library does not automatically access browser-specific APIs, which allows the same formatting functions to be used in browsers and Node.js environments.
 
@@ -172,7 +175,7 @@ This separation allows applications to support users whose preferences do not co
 
 An hour cycle determines how clock hours are represented.
 
-Graffiti.TemporalKit supports the four hour cycles defined by native Intl:
+Graffiti.TemporalKit supports the four hour cycles defined by native Intl, plus a locale-dependent selection policy:
 
 | Hour cycle | Description                              | Midnight | Afternoon example |
 | ---------- | ---------------------------------------- | -------- | ----------------- |
@@ -180,6 +183,7 @@ Graffiti.TemporalKit supports the four hour cycles defined by native Intl:
 | `h12`      | Twelve-hour clock, starting at one       | 12:00 AM | 2:30 PM           |
 | `h23`      | Twenty-four-hour clock, starting at zero | 00:00    | 14:30             |
 | `h24`      | Twenty-four-hour clock, starting at one  | 24:00    | 14:30             |
+| `locale`   | Native convention of the effective locale | Varies  | Varies            |
 
 The library defaults to `h23`.
 
@@ -203,20 +207,35 @@ formatTime("14:30", {
 
 The hour cycle can be selected independently of the display language.
 
-To explicitly adopt the runtime's preferred hour cycle for a particular locale, obtain it through native Intl:
+To adopt the effective locale's clock convention, pass the `locale` hour-cycle policy:
 
 ``` typescript
-const locale = "en-US";
-
-const hourCycle = new Intl.DateTimeFormat(locale, {
-  hour: "numeric"
-}).resolvedOptions().hourCycle;
-
 const formatter = createDateTimeFormatter({
-  locale,
-  hourCycle
+  locale: "en-US",
+  hourCycle: "locale"
 });
+
+formatter.time("14:30", { style: "short" });
+// 2:30 PM
+
+formatter.time("14:30", { locale: "en-GB", style: "short" });
+// 14:30
 ```
+
+Native Intl selects the hour cycle for the effective locale, including locale negotiation for preference lists and Unicode hour-cycle extensions.
+
+``` typescript
+formatTime("14:30", {
+  locale: "en-US-u-hc-h23",
+  hourCycle: "locale",
+  style: "short"
+});
+// 14:30
+```
+
+An explicit `h11`, `h12`, `h23` or `h24` overrides the locale convention. Omitting the option continues to use `h23`.
+
+These options control times of day. Elapsed clocks, durations and countdowns do not depend on twelve-hour or twenty-four-hour clock conventions.
 
 See Date and Time Formatting for more information about clock representations.
 

@@ -6,15 +6,15 @@
 + Provides localized date, time, date-time and range formatting.
 + Supports relative time, calendar-relative dates and friendly timestamps.
 + Provides duration, elapsed time and countdown formatting.
-+ Supports time zones, UTC offsets and daylight saving time.
++ Supports named and runtime-local time zones, UTC offsets and daylight saving time.
 + Provides calendar week, quarter, month, weekday and age formatting.
 + Accepts JavaScript Date objects, ISO 8601 strings, Unix timestamps and native or polyfilled Temporal objects.
 + Includes 20+ built-in translation catalogs.
 + Supports additional locales through native Intl and application-provided translations.
 + Supports customizable translation labels and localized composition patterns.
 + Provides standalone formatting functions and reusable, immutable formatter configurations.
-+ Supports configurable relative-time thresholds, rounding and display styles.
-+ Supports alternative display calendars, numbering systems and hour cycles.
++ Supports configurable relative-time thresholds, automatic unit limits, rounding and display styles.
++ Supports alternative display calendars, numbering systems and explicit or locale-dependent hour cycles.
 + Provides refresh-time estimation for relative and friendly timestamps.
 + Includes runtime and locale compatibility diagnostics.
 + Uses bounded LRU caches for efficient reuse of native Intl formatters.
@@ -77,6 +77,26 @@ console.log(formatDateTime("2026-12-03T13:30:00Z", {
 
 The library converts the absolute instant into the configured time zone and formats the result according to the selected locale.
 
+### Using local time and locale conventions
+
+To display absolute timestamps in the executing environment's time zone and use the selected locale's clock convention, opt in explicitly:
+
+``` typescript
+import { createDateTimeFormatter } from "@stuebersystems/graffiti-temporal-kit";
+
+const formatter = createDateTimeFormatter({
+  locale: "en-US",
+  timeZone: "local",
+  hourCycle: "locale"
+});
+
+formatter.dateTime("2026-12-03T14:30:00Z");
+```
+
+The displayed date and time depend on the runtime time zone and effective locale. For example, an American English locale normally uses a twelve-hour clock. In a browser, the local time zone is the browser's runtime time zone; on a server, it is the server's runtime time zone.
+
+Use a named time zone when consistent server and client output is required. Omitting these options continues to use UTC and `h23`.
+
 ### Formatting relative and friendly timestamps
 
 Use relative formatting to describe a timestamp in relation to a reference instant:
@@ -97,6 +117,18 @@ console.log(formatFriendlyTime("2026-12-02T14:30:00Z", { now }));
 ```
 
 If the `now` option is omitted, the current system time is used.
+
+To keep longer elapsed durations in days rather than switching to weeks, months or years, specify the largest automatically selected unit:
+
+``` typescript
+formatRelativeTime("2026-12-01T10:00:00Z", {
+  now: "2026-12-15T10:00:00Z",
+  largestUnit: "day"
+});
+// 14 days ago
+```
+
+Shorter durations still use seconds, minutes or hours as appropriate. Pass the same `largestUnit` to refresh scheduling.
 
 ### Formatting durations
 

@@ -62,18 +62,19 @@ The `RefreshOptions` interface extends `RelativeTimeOptions` with additional ref
 | `kind`              | `relative`         | Determines whether relative or friendly timestamp refreshes are calculated |
 | `now`               | Current instant    | Reference instant used for the calculation                                 |
 | `unit`              | `auto`             | Relative-time unit selection                                               |
+| `largestUnit`       | `year`             | Largest automatically selected relative-time unit                           |
 | `rounding`          | `round`            | Relative-time rounding strategy                                            |
 | `numeric`           | `always`           | Numeric or natural-language relative expressions                           |
 | `thresholds`        | Default thresholds | Automatic relative-time unit transitions                                   |
 | `justNowThreshold`  | `0`                | Near-now expression window in seconds                                      |
 | `weekdayWindowDays` | `7`                | Calendar-day window for friendly weekday representations                   |
-| `timeZone`          | `UTC`              | Time zone used for relevant calendar boundaries                            |
+| `timeZone`          | `UTC`              | Named or `local` time zone for relevant calendar boundaries                 |
 
 Shared localization options are also supported through the inherited configuration.
 
 The most important requirement is to use the same relevant configuration for formatting and refresh calculation.
 
-For example, if the displayed value uses `rounding: "floor"`, the refresh calculation must also use that rounding strategy.
+For example, if the displayed value uses `rounding: "floor"` or `largestUnit: "day"`, the refresh calculation must use the same rounding strategy or automatic unit limit.
 
 See Relative Time Formatting for detailed descriptions of relative and friendly formatting options.
 
@@ -98,7 +99,7 @@ The next relevant refresh boundary can be influenced by several factors:
 
 - The selected relative-time unit.
 - The configured rounding strategy.
-- Automatic unit thresholds.
+- Automatic unit thresholds and the largest permitted automatic unit.
 - Transitions between future and past expressions.
 - Near-now expression boundaries.
 - Relevant local calendar-day boundaries.
@@ -170,6 +171,41 @@ const next = getNextRefreshAt(
 ```
 
 Applications do not need to implement separate scheduling logic for each relative-time unit.
+
+### Limiting automatic unit transitions
+
+When `largestUnit` is specified, refresh scheduling ignores transitions to units above that limit, while retaining rounding boundaries, permitted unit transitions and near-now behavior.
+
+``` typescript
+const target = "2026-12-08T18:00:00Z";
+const options = {
+  locale: "en-GB",
+  now: "2026-12-15T12:00:00Z"
+};
+
+formatRelativeTime(target, options);
+// 7 days ago
+
+getNextRefreshAt(target, options)?.toISOString();
+// 2026-12-15T18:00:00.000Z
+
+const cappedOptions = {
+  ...options,
+  largestUnit: "day"
+} as const;
+
+formatRelativeTime(target, cappedOptions);
+// 7 days ago
+
+getNextRefreshAt(target, cappedOptions)?.toISOString();
+// 2026-12-16T06:00:00.000Z
+```
+
+Without a limit, the representation changes to weeks when seven days have elapsed. With the day limit, the representation remains in days and the next rounding boundary occurs after seven and a half days.
+
+The same limit applies to future timestamps. An explicit `unit` overrides `largestUnit`, and the default `year` preserves automatic transitions up to years.
+
+The option applies to relative refreshes only. It does not affect friendly refreshes, which use calendar-day boundaries.
 
 ### Near-now boundaries
 
@@ -317,6 +353,17 @@ getNextRefreshAt(target, {
 ```
 
 Each result identifies the next midnight in the selected time zone, expressed as an absolute UTC timestamp.
+
+To follow the runtime's current time zone, use `timeZone: "local"` for both friendly timestamp formatting and refresh calculation:
+
+``` typescript
+getNextRefreshAt(target, {
+  ...options,
+  timeZone: "local"
+})?.toISOString();
+```
+
+The result depends on the executing environment. If its time zone changes, previously calculated refresh hints must be recalculated by the application.
 
 ### Daylight saving time
 
@@ -621,7 +668,8 @@ Previously calculated hints may become outdated when relevant application or sys
 | ------------------------------- | -------------------------------------------------- |
 | Application language changes    | Reformat and recalculate the refresh hint          |
 | Time zone changes               | Reformat and recalculate calendar boundaries       |
-| Relative-time thresholds change | Recalculate the refresh hint                       |
+| Relative-time thresholds change | Reformat and recalculate the refresh hint          |
+| Largest relative-time unit changes | Reformat and recalculate the refresh hint       |
 | Rounding strategy changes       | Reformat and recalculate the refresh hint          |
 | Original timestamp changes      | Cancel the previous timer and calculate a new hint |
 | System clock changes            | Reformat and recalculate the refresh hint          |
@@ -785,7 +833,7 @@ test("refreshes friendly timestamps at local midnight", () => {
 });
 ```
 
-Relevant test scenarios include rounding boundaries, automatic unit transitions, near-now thresholds, future targets, local midnight and daylight saving time transitions.
+Relevant test scenarios include rounding boundaries, automatic unit transitions, capped automatic unit selection, explicit-unit precedence, near-now thresholds, future targets, local midnight and daylight saving time transitions. When testing the local time-zone policy, account for the executing environment's current time zone.
 
 Because refresh calculation does not create timers or modify external state, these tests do not require waiting for actual time to pass.
 

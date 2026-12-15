@@ -32,6 +32,35 @@ A named time zone represents more than a fixed UTC offset. It includes historica
 
 For example, `Europe/Berlin` observes UTC+01:00 during standard time and UTC+02:00 during daylight saving time.
 
+### Runtime-local time zone
+
+In addition to time-zone identifiers supported by native Intl, the library accepts the explicit `local` policy. It resolves the executing environment's current default time zone when formatting.
+
+``` typescript
+import {
+  createDateTimeFormatter,
+  formatTimeZone,
+  formatUtcOffset
+} from "@stuebersystems/graffiti-temporal-kit";
+
+const at = "2026-12-03T12:00:00Z";
+
+formatTimeZone("local", { at, locale: "en-GB" });
+formatUtcOffset("local", { at });
+formatUtcOffset(undefined, { at, timeZone: "local" });
+
+const formatter = createDateTimeFormatter({ timeZone: "local" });
+
+formatter.timeZone(undefined, { at });
+formatter.utcOffset(undefined, { at });
+```
+
+If the runtime time zone is Europe/Berlin, the offset in these examples is `UTC+01:00`. Other runtime time zones may produce different results.
+
+The local zone also applies to absolute-instant calendar calculations, such as calendar weeks, quarters, completed ages and calendar-relative day comparisons. Floating values retain their calendar and clock fields.
+
+The policy does not refer to a fixed offset or automatically detect the time zone of a user on another machine. A server uses its own runtime zone. Omitting the zone continues to use UTC where a default is supported.
+
 ### Time zones versus UTC offsets
 
 Time-zone identifiers and UTC offsets serve different purposes.
@@ -50,7 +79,7 @@ Use named time zones when working with regional time conventions. Use UTC offset
 
 ## Time-zone names
 
-The `formatTimeZone()` function returns a localized display name for a named time zone.
+The `formatTimeZone()` function returns a localized display name for a named time zone or the runtime-local time zone selected with `"local"`.
 
 ``` typescript
 formatTimeZone(
@@ -186,7 +215,7 @@ Unlike localized time-zone names, UTC offsets use a consistent technical represe
 
 ### Formatting named time zones
 
-When a named time zone is supplied, the library determines its applicable offset at the reference instant.
+When a named time zone or `"local"` is supplied, the library determines its applicable offset at the reference instant.
 
 ``` typescript
 import { formatUtcOffset } from "@stuebersystems/graffiti-temporal-kit";
@@ -282,7 +311,7 @@ formatUtcOffset("Asia/Tokyo", {
 // UTC+09:00
 ```
 
-An explicit time-zone argument takes precedence over the time zone supplied through the options.
+An explicit time-zone or numeric offset argument takes precedence over the time zone supplied through the options. The `local` policy is supported both as an explicit zone argument and as the `timeZone` option.
 
 ### Historical offsets
 

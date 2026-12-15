@@ -63,6 +63,8 @@ formatTime(instant, {
 
 The library automatically accounts for the UTC offset and daylight saving time applicable to the given instant.
 
+If no time zone is configured, the library uses UTC. Set `timeZone: "local"` to explicitly use the executing environment's current time zone instead. This changes only the presentation of absolute instants, not their underlying timestamp. Floating calendar dates, clock times and date-times retain their original fields, including when the local time-zone policy is selected.
+
 ### Numeric timestamps
 
 Numeric timestamps represent milliseconds since the Unix epoch (`1970-01-01T00:00:00Z`), following the conventions of JavaScript Date.

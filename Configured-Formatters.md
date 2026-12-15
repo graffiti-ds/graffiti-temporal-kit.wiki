@@ -91,10 +91,10 @@ The factory accepts a `FormatOptions` object containing settings shared across t
 | Option            | Description                                                                   |
 | ----------------- | ----------------------------------------------------------------------------- |
 | `locale`          | A locale identifier or ordered list of preferred locales                      |
-| `timeZone`        | Time zone used when formatting absolute instants and comparing calendar dates |
+| `timeZone`        | Time-zone identifier or `local` for the runtime zone                             |
 | `calendar`        | Calendar system used for presentation                                         |
 | `numberingSystem` | Numbering system used for localized numeric values                            |
-| `hourCycle`       | Clock-hour representation                                                     |
+| `hourCycle`       | Explicit hour cycle or `locale` for the effective locale's convention           |
 | `translations`    | Application-provided translation catalogs and composition patterns            |
 
 For example, an international application might configure its formatter according to the user's language and regional preferences:
@@ -114,6 +114,24 @@ A locale preference list allows native Intl to select the first suitable support
 Shared options are applied wherever relevant. For example, `hourCycle` affects clock-time formatting but does not affect human-readable duration formatting.
 
 See Localization for a detailed description of these settings.
+
+### Runtime-local presentation
+
+A formatter can explicitly follow the runtime's current time zone and effective locale's native clock convention:
+
+``` typescript
+const formatter = createDateTimeFormatter({
+  locale: ["en-US", "en-GB"],
+  timeZone: "local",
+  hourCycle: "locale"
+});
+
+formatter.dateTime("2026-12-03T14:30:00Z");
+```
+
+The stored options retain these policies. The local time zone is resolved when formatting, and the hour cycle follows the effective locale for each operation. Overriding the locale can therefore also change the clock convention when `hourCycle` is set to `locale`.
+
+Use an explicit time-zone identifier and hour cycle instead when those settings must be independent of runtime defaults and locale preferences.
 
 ### Default configuration
 
@@ -184,6 +202,8 @@ formatter.time(instant);
 
 The original time-zone configuration remains unchanged.
 
+A per-call override can also use `timeZone: "local"`. Conversely, a formatter configured with `local` can temporarily use a named time zone or UTC.
+
 ### Function-specific options
 
 The factory stores shared `FormatOptions`, not the complete configuration of every individual formatting function.
@@ -217,7 +237,25 @@ formatter.duration({
 // 2 hours, 15 minutes, 30 seconds
 ```
 
-Options such as `style`, `now`, `rounding`, `maxUnits`, `smallestUnit` and `weekdayWindowDays` are supplied to individual methods according to their respective option interfaces.
+Options such as `style`, `now`, `rounding`, `largestUnit`, `maxUnits`, `smallestUnit` and `weekdayWindowDays` are supplied to individual methods according to their respective option interfaces.
+
+For example, to limit automatic relative-time unit selection and schedule the next refresh using the same policy:
+
+``` typescript
+const target = "2026-12-01T10:00:00Z";
+const options = {
+  now: "2026-12-15T10:00:00Z",
+  largestUnit: "day"
+} as const;
+
+formatter.relative(target, options);
+// 14 days ago
+
+formatter.nextRefreshAt(target, options)?.toISOString();
+// 2026-12-15T22:00:00.000Z
+```
+
+The `largestUnit` option belongs to relative-time and refresh method calls, not to the shared formatter configuration.
 
 In particular, a configured formatter does not capture the current time when it is created. Methods that depend on a reference instant continue to use the current time unless an explicit `now` value is supplied.
 
@@ -286,7 +324,7 @@ formatter.utcOffset("UTC", {
 // UTC+00:00
 ```
 
-An explicit argument always takes precedence over the time zone supplied through configuration.
+An explicit argument always takes precedence over the time zone supplied through configuration. Both the explicit zone argument and the shared `timeZone` option support the `local` policy. A numeric offset passed to `utcOffset()` takes precedence in the same way.
 
 The factory's `timeZone()` method also permits an omitted time-zone argument:
 
@@ -466,7 +504,7 @@ console.log(formatter.options.timeZone);
 // Europe/Berlin
 ```
 
-The property contains explicitly configured defaults. It is not equivalent to the `resolvedOptions()` method of a native Intl formatter and does not report every effective runtime default.
+The property contains explicitly configured defaults. It is not equivalent to the `resolvedOptions()` method of a native Intl formatter and does not report every effective runtime default. For example, a formatter configured with `timeZone: "local"` and `hourCycle: "locale"` continues to expose those policy strings rather than the resolved zone or hour cycle.
 
 Use the stored options when inspecting application configuration or creating a new formatter with modified settings.
 
